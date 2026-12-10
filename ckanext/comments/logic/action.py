@@ -30,6 +30,8 @@ from email.mime.multipart import MIMEMultipart
 from jinja2 import Environment, FileSystemLoader
 from ckan.lib.mailer import MailerException
 
+from sqlalchemy import func, case
+
 import ckan.plugins.toolkit as tk
 from ckan.logic import validate
 from ckan.plugins.toolkit import config as conf
@@ -277,7 +279,10 @@ def comment_create(context, data_dict):
 
 
 def get_all_comments_ckan_from_package():
-    
+
+    truncated = _get_tructate_query()
+
+    # Query to get comments with associated package titles for a specific user
     comments_with_title = model.Session.query(
         Comment.id.label("Comment_id"),
         Comment.thread_id.label("Comment_thread_id"),
@@ -325,8 +330,6 @@ def get_all_comments_ckan_from_package_by_user(ckan_user_id):
         model.Group, model.Package.owner_org == model.Group.id
     ).join(
         model.Member, model.Group.id == model.Member.group_id
-    ).join(
-        model.User, model.Member.table_id == ckan_user_id
     ).filter(
         Thread.subject_type == 'package',
         model.Package.state == 'active',
@@ -421,6 +424,7 @@ def generate_send_organism_mail(comment, data_dict):
     url_logos = conf.get('ckanext.comments.url.image.logos')
     url_image_subscribe = conf.get('ckanext.comments.url.image.subscribe')
     url_subscribe = conf.get('ckanext.comments.url.subscribe')
+    site_title = conf.get('ckan.site_title')
     node_title = package.title
     comment_created = h.render_datetime(comment['created_at'])
     comment_name = comment['username']
@@ -432,7 +436,7 @@ def generate_send_organism_mail(comment, data_dict):
     env =  Environment(loader=FileSystemLoader(path))
     template_organismo = env.get_template('email_organismo.html')
  
-    body = template_organismo.render(url=url, url_name=url_name, url_logos=url_logos, url_image_subscribe=url_image_subscribe, url_subscribe=url_subscribe, node_title=node_title, comment_created=comment_created,comment_name=comment_name,comment_email=comment_email,comment_content=comment_content )
+    body = template_organismo.render(url=url, url_name=url_name, url_logos=url_logos, url_image_subscribe=url_image_subscribe, url_subscribe=url_subscribe, node_title=node_title, comment_created=comment_created,comment_name=comment_name,comment_email=comment_email,comment_content=comment_content,site_title=site_title )
 
     if mail_to:
         addressees = ', '.join(mail_to)
